@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NavIto — Privacy-First Tiling Browser for Windows</title>
+  <meta name="description" content="NavIto is a lightweight, privacy-focused desktop web browser for Windows built with Rust and WebView2 featuring BSP tiling, built-in adblocking, local full-text history search, and optional Google Drive sync." />
+  <style>
+    :root {
+      --bg: #0b0c0e;
+      --surface: #121418;
+      --surface-elevated: #171a20;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-subtle: #6b7280;
+      --accent: #e5e7eb;
+      --accent-soft: rgba(255, 255, 255, 0.06);
+      --brand: #60a5fa;
+      --radius: 14px;
+      --max-w: 1040px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(96, 165, 250, 0.09), transparent 70%);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(11, 12, 14, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #1f242d, #13161c);
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--brand);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .lang-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .lang-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 96px 0 72px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--brand);
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+      max-width: 780px;
+      margin: 0 auto 20px;
+    }
+
+    .hero p {
+      font-size: 1.08rem;
+      color: var(--text-muted);
+      max-width: 620px;
+      margin: 0 auto 36px;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border: 1px solid var(--text);
+    }
+
+    .btn-primary:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-elevated);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 44px;
+      padding-top: 28px;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--text-subtle);
+    }
+
+    .meta-strip span strong {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      padding: 64px 0;
+    }
+
+    .section-header {
+      margin-bottom: 36px;
+    }
+
+    .eyebrow {
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-subtle);
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+
+    .section-header p {
+      color: var(--text-muted);
+      max-width: 600px;
+      font-size: 0.96rem;
+    }
+
+    /* Features Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--brand);
+      background: rgba(96, 165, 250, 0.1);
+      border: 1px solid rgba(96, 165, 250, 0.2);
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+    }
+
+    .card h3 {
+      font-size: 1.02rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 0.89rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* Privacy & Google Sync Transparency Box */
+    .sync-box {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    .sync-box h3 {
+      font-size: 1.25rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .sync-box p {
+      color: var(--text-muted);
+      font-size: 0.93rem;
+      margin-bottom: 14px;
+    }
+
+    .scope-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .scope-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .scope-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--brand);
+      word-break: break-all;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .scope-desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      margin-top: 32px;
+      font-size: 0.86rem;
+      color: var(--text-subtle);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    [data-lang="es"] {
+      display: none;
+    }
+
+    html.lang-es [data-lang="en"] {
+      display: none;
+    }
+
+    html.lang-es [data-lang="es"] {
+      display: inline;
+    }
+
+    html.lang-es .block-es {
+      display: block;
+    }
+
+    html.lang-es .block-en {
+      display: none;
+    }
+
+    .block-es {
+      display: none;
+    }
+
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .sync-box {
+        grid-template-columns: 1fr;
+        padding: 26px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .nav-links a.hide-sm {
+        display: none;
+      }
+      .hero {
+        padding: 68px 0 48px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="./index.html" aria-label="NavIto Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 2L11 13" />
+            <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+          </svg>
+        </span>
+        <span>NavIto</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a class="hide-sm" href="#features">
+          <span data-lang="en">Features</span>
+          <span data-lang="es">Funciones</span>
+        </a>
+        <a class="hide-sm" href="#google-sync">
+          <span data-lang="en">Data &amp; Sync</span>
+          <span data-lang="es">Datos y Sync</span>
+        </a>
+        <a href="./privacy.html">
+          <span data-lang="en">Privacy Policy</span>
+          <span data-lang="es">Privacidad</span>
+        </a>
+        <button id="langToggle" class="lang-btn" type="button" aria-label="Switch Language">ES</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="badge">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span data-lang="en">Built in Rust + WebView2 for Windows</span>
+          <span data-lang="es">Hecho en Rust + WebView2 para Windows</span>
+        </div>
+
+        <h1>
+          <span data-lang="en">A fast, privacy-first tiling browser without the bloat.</span>
+          <span data-lang="es">Un navegador tiling rápido y privado, sin peso innecesario.</span>
+        </h1>
+
+        <p class="block-en">
+          NavIto is an independent desktop web browser designed for focus, low resource usage, and local control. Split pages effortlessly with BSP tiling, block ads natively, search your history locally, and optionally sync your setup through your own Google Drive App Data folder.
+        </p>
+        <p class="block-es">
+          NavIto es un navegador de escritorio independiente diseñado para el enfoque, bajo consumo de recursos y control local. Divide páginas con BSP tiling, bloquea anuncios de forma nativa, busca tu historial en local y sincroniza opcionalmente tu configuración usando tu propia carpeta oculta de Google Drive.
+        </p>
+
+        <div class="cta-group">
+          <a class="btn btn-primary" href="https://github.com/NelHsitoJobs/NavIto/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span data-lang="en">Download for Windows</span>
+            <span data-lang="es">Descargar para Windows</span>
+          </a>
+          <a class="btn btn-secondary" href="./privacy.html">
+            <span data-lang="en">Read Privacy Policy</span>
+            <span data-lang="es">Leer Política de Privacidad</span>
+          </a>
+        </div>
+
+        <div class="meta-strip">
+          <span><strong>Engine:</strong> Rust + Microsoft WebView2</span>
+          <span><strong>Install:</strong> Per-User MSI &amp; Portable ZIP</span>
+          <span><strong>Telemetry:</strong> Zero tracking</span>
+          <span><strong>Sync:</strong> Optional Google Drive AppData</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">
+            <span data-lang="en">Core Architecture</span>
+            <span data-lang="es">Arquitectura Principal</span>
+          </div>
+          <h2>
+            <span data-lang="en">Built for daily productivity and local privacy</span>
+            <span data-lang="es">Pensado para productividad diaria y privacidad local</span>
+          </h2>
+          <p class="block-en">
+            Every core feature runs locally on your machine with minimal overhead, keeping your browsing data under your control.
+          </p>
+          <p class="block-es">
+            Cada función principal se ejecuta de forma local en tu equipo con consumo mínimo, manteniendo tus datos bajo tu control.
+          </p>
+        </div>
+
+        <div class="grid">
+          <article class="card">
+            <span class="card-tag">Layout</span>
+            <h3>BSP Tiling &amp; Vertical Tabs</h3>
+            <p class="block-en">Organize multiple web pages side by side with binary space partitioning, clean dark backdrops (Solid, Acrylic, Transparent), and a streamlined workspace.</p>
+            <p class="block-es">Organiza varias páginas lado a lado con particionado BSP, fondos limpios (Sólido, Acrylic, Transparente) y un espacio de trabajo sin distracciones.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Shield</span>
+            <h3>Built-In Adblock &amp; Site Control</h3>
+            <p class="block-en">Native Rust adblocking engine with per-site whitelisting, automatic UTM tracking parameter removal, and per-domain visual controls.</p>
+            <p class="block-es">Motor nativo de bloqueo de anuncios en Rust con lista blanca por sitio, limpieza automática de parámetros UTM y controles visuales por dominio.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Local DB</span>
+            <h3>Private Full-Text History &amp; Notes</h3>
+            <p class="block-en">Search visited pages locally with SQLite FTS5 (excluding sensitive auth routes by default) and attach lightweight sticky notes to any domain.</p>
+            <p class="block-es">Busca páginas visitadas localmente con SQLite FTS5 (excluyendo rutas sensibles por defecto) y guarda notas rápidas vinculadas a cada dominio.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Security</span>
+            <h3>DPAPI &amp; Windows Hello Vault</h3>
+            <p class="block-en">Saved credentials are encrypted locally via Windows DPAPI and protected behind Windows Hello biometric or PIN verification before viewing or exporting.</p>
+            <p class="block-es">Las credenciales guardadas se cifran localmente con Windows DPAPI y se protegen con biometría o PIN de Windows Hello antes de verlas o exportarlas.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Sync</span>
+            <h3>Optional Google Drive AppData Sync</h3>
+            <p class="block-en">Connect your Google account only if you want to back up and sync NavIto bookmarks and settings across your Windows devices using hidden app-only storage.</p>
+            <p class="block-es">Conecta tu cuenta de Google solo si deseas respaldar y sincronizar marcadores y ajustes de NavIto entre tus dispositivos Windows mediante almacenamiento oculto propio de la app.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-tag">Updates</span>
+            <h3>Clean Per-User Installer</h3>
+            <p class="block-en">Installs cleanly in your user profile without requiring administrator privileges, with SHA-256 verified updates directly from GitHub Releases.</p>
+            <p class="block-es">Se instala en tu perfil de usuario sin requerir permisos de administrador, con actualizaciones verificadas por SHA-256 desde GitHub Releases.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="google-sync">
+      <div class="container">
+        <div class="sync-box">
+          <div>
+            <div class="eyebrow">
+              <span data-lang="en">Google OAuth Transparency</span>
+              <span data-lang="es">Transparencia de Google OAuth</span>
+            </div>
+            <h3>
+              <span data-lang="en">How NavIto uses Google Drive Sync</span>
+              <span data-lang="es">Cómo usa NavIto la sincronización de Google Drive</span>
+            </h3>
+            <p class="block-en">
+              Signing in with Google in NavIto is <strong>100% optional</strong>. If you enable sync, NavIto requests access strictly to its own hidden Application Data folder inside your Google Drive to keep your bookmarks, preferences, and encrypted browser data synchronized across your devices.
+            </p>
+            <p class="block-es">
+              Iniciar sesión con Google en NavIto es <strong>100% opcional</strong>. Si activas la sincronización, NavIto solicita acceso únicamente a su propia carpeta oculta de datos de aplicación dentro de tu Google Drive para sincronizar tus marcadores, preferencias y respaldos cifrados entre tus equipos.
+            </p>
+            <p class="block-en">
+              NavIto <strong>cannot</strong> see, read, modify, or delete any of your personal Google Drive files, documents, or photos. We operate no third-party servers storing your data and never sell or share user information.
+            </p>
+            <p class="block-es">
+              NavIto <strong>no puede</strong> ver, leer, modificar ni eliminar ninguno de tus archivos, documentos o fotos personales de Google Drive. No operamos servidores de terceros que almacenen tus datos ni vendemos o compartimos información.
+            </p>
+            <a class="btn btn-secondary" href="./privacy.html" style="margin-top: 8px;">
+              <span data-lang="en">View Full Privacy Policy</span>
+              <span data-lang="es">Ver Política de Privacidad Completa</span>
+            </a>
+          </div>
+
+          <div>
+            <ul class="scope-list">
+              <li class="scope-item">
+                <span class="scope-code">.../auth/drive.appdata</span>
+                <span class="scope-desc">
+                  <span data-lang="en">Non-sensitive scope limited exclusively to NavIto's hidden app configuration folder in your Google Drive.</span>
+                  <span data-lang="es">Permiso no sensible limitado exclusivamente a la carpeta oculta de configuración de NavIto en tu Google Drive.</span>
+                </span>
+              </li>
+              <li class="scope-item">
+                <span class="scope-code">openid · userinfo.email · userinfo.profile</span>
+                <span class="scope-desc">
+                  <span data-lang="en">Used only to display your connected Google account name, email, and avatar inside NavIto's Settings screen.</span>
+                  <span data-lang="es">Usado solo para mostrar el nombre, correo y avatar de tu cuenta conectada dentro de los Ajustes de NavIto.</span>
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>&copy; 2026 NavIto. Independent desktop browser project.</div>
+      <div class="footer-links">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="https://github.com/NelHsitoJobs/NavIto" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:nelhjobs@gmail.com">Contact Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("langToggle");
+      const root = document.documentElement;
+      btn.addEventListener("click", function () {
+        const isEs = root.classList.toggle("lang-es");
+        root.lang = isEs ? "es" : "en";
+        btn.textContent = isEs ? "EN" : "ES";
+      });
+    })();
+  </script>
+</body>
+</html>
